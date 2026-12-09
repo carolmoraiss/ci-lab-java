@@ -1,0 +1,18 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: tarefas-postgres
+    environment:
+      POSTGRES_DB: tarefas
+      POSTGRES_USER: tarefas
+      POSTGRES_PASSWORD: tarefas
+    # 5440 em vez de 5432 porque a sua maquina ja tem outros Postgres nas portas
+    # usuais. A CI usa a mesma porta (ver .github/workflows/ci.yml) para que a
+    # mesma SPRING_DATASOURCE_URL sirva aqui e la.
+    ports:
+      - "5440:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tarefas -d tarefas"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
