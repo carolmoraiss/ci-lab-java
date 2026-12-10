@@ -1,9 +1,14 @@
 name: Minha primeira pipeline
 on: 
+ push:
  workflow_dispatch: 
 jobs:
   ola: 
     runs-on: ubuntu-latest
     steps:
-      - name: Dizer ola 
+      - name: Dizer alo 
         run: echo "Minha primeira pipeline rodou!"
+      - name: Oque tem nessa maquina? 
+        run: |
+         pwd 
+         ls -la
