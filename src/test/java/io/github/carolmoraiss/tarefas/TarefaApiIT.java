@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -37,6 +38,10 @@ class TarefaApiIT {
 
     @Autowired
     private TarefaRepository repositorio;
+
+    /** Lida da mesma fonte que a aplicacao usa: .env local ou secret na CI. */
+    @Value("${app.api-key}")
+    private String apiKey;
 
     @BeforeEach
     void limpa() {
@@ -102,7 +107,10 @@ class TarefaApiIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
 
-        mockMvc.perform(delete("/api/tarefas/{id}", id)).andExpect(status().isNoContent());
+        // DELETE agora exige a chave. Ela vem de APP_API_KEY: do .env na sua
+        // maquina, de um secret do repositorio na CI.
+        mockMvc.perform(delete("/api/tarefas/{id}", id).header("X-API-Key", apiKey))
+                .andExpect(status().isNoContent());
         mockMvc.perform(get("/api/tarefas/{id}", id)).andExpect(status().isNotFound());
     }
 

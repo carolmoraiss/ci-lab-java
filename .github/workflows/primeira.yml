@@ -1,19 +1,111 @@
-name: Minha primeira pipeline
-on: 
- push:
- workflow_dispatch: 
+name: CI 
+on:
+  push:
+    branches: [main]
+  pull_request: 
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
-  testar: 
+
+  testes-unitarios:
+    name: Testes unitarios
     runs-on: ubuntu-latest
-    steps: 
+    timeout-minutes: 15
+    steps:
       - name: Baixar o codigo
         uses: actions/checkout@v7
 
-      - name: Instalar o Java 21
+      - name: instalar o Java 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      - name: Rodar os testes
+          cache: maven
+
+      - name: Rodar os testes que nao precisam de banco
         run: ./mvnw -B -ntp test
 
+      - name: Guardar os relatorios
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+         name: relatorio-testes-unitarios
+         path: target/surefire-reports/
+         retention-days: 7
+         if-no-files-found: warn
+
+  testes-integracao:
+    name: Testes de integracao
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: tarefas
+          POSTGRES_USER: ${{ secrets.DB_USERNAME }}
+          POSTGRES_PASSWORD: ${{ secrets.DB_PASSWORD }}
+        ports:
+         - 5440:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+     - name: Baixar o codigo
+       uses: actions/checkout@v7
+     
+     - name: instalar o Java 21
+       uses: actions/setup-java@v6
+       with:
+        distribution: temurin
+        java-version: "21"
+        cache: maven
+     - name: Rodar a suite completa
+       env:
+         DB_URL: jdbc:postgresql://localhost:5440/tarefas
+         DB_USERNAME: ${{ secrets.DB_USERNAME }}
+         DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+         APP_AMBIENTE: ${{ vars.APP_AMBIENTE }}
+         APP_API_KEY: ${{ secrets.APP_API_KEY }}
+       run: ./mvnw -B -ntp verify
+
+     - name: Guardar relatorios de cobertura
+       if: alway()
+       uses: actions/upload-artifact@v7
+       with:
+         name: relatorio-integracao
+         path: |
+            target/failsafe-reports/
+            target/site/jacoco/
+         retention-days: 7
+         if-no-file-found: warn
+
+  empacotar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [testes-unitarios, testes-integracao]
+    steps:
+      - name: Baixar o codigo
+        uses: actions/checkout@v7
+      - name: Instalar o Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Gerar o jar
+        run: ./mvnw -B -ntp package -DskipTests
+      - name: Publicar o jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: tarefas-api-jar
+          path: target/*.jar
+          retention-days: 7
+          if-no-files-found: error

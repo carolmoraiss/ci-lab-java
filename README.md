@@ -7,11 +7,16 @@ migrations, empacotamento e imagem Docker.
 - Java 21, Spring Boot 4.2.0, Maven (via wrapper, não precisa instalar Maven)
 - PostgreSQL 18 + Flyway (3 migrations)
 - API REST de tarefas em `/api/tarefas`
-- 9 testes unitários/de slice (sem banco) + 5 de integração (com banco real)
+- 16 testes unitários/de slice (sem banco) + 12 de integração (com banco real)
+- Configuração em `application.yml`, alimentada por variáveis de ambiente:
+  `.env` na sua máquina, **secrets do repositório** na pipeline
 
 ## Rodando na sua máquina
 
 ```bash
+# 0. crie o seu .env a partir do modelo (ele é ignorado pelo git)
+cp .env.example .env
+
 # 1. sobe o PostgreSQL do lab (porta 5440, para não brigar com os seus outros bancos)
 docker compose up -d --wait
 
